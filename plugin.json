@@ -1,0 +1,32 @@
+{
+  "name": "siyuan-quickadd",
+  "author": "onebean",
+  "url": "https://github.com/onebean/siyuan-quickadd",
+  "version": "0.1.0",
+  "minAppVersion": "3.6.5",
+  "backends": [
+    "all"
+  ],
+  "frontends": [
+    "all"
+  ],
+  "disabledInPublish": false,
+  "displayName": {
+    "default": "SiYuan QuickAdd",
+    "zh-CN": "快速创建文档"
+  },
+  "description": {
+    "default": "Create documents quickly from path templates.",
+    "zh-CN": "按照路径模板快速创建文档。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh-CN": "README.zh-CN.md"
+  },
+  "keywords": [
+    "quickadd",
+    "path template",
+    "快速创建",
+    "路径模板"
+  ]
+}
