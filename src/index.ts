@@ -99,7 +99,11 @@ export default class SiyuanQuickAdd extends Plugin {
             <input class="b3-text-field fn__block" data-qa="title" />
             <span class="siyuan-quickadd-hint" data-qa="doc-path-preview"></span>
           </label>
-          <label class="siyuan-quickadd-field">
+          <label class="siyuan-quickadd-checkbox">
+            <input type="checkbox" data-qa="add-tags" />
+            <span>${this.t("addTags")}</span>
+          </label>
+          <label class="siyuan-quickadd-field" data-qa="tags-field">
             <span class="siyuan-quickadd-label">${this.t("tags")}</span>
             <input class="b3-text-field fn__block" data-qa="tags" placeholder="${this.t("tagsPlaceholder")}" />
             <span class="siyuan-quickadd-hint">${this.t("tagsHint")}</span>
@@ -118,15 +122,19 @@ export default class SiyuanQuickAdd extends Plugin {
     const managePathTemplatesButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='manage-path-templates']");
     const titleInput = mustQuery<HTMLInputElement>(dialog.element, "[data-qa='title']");
     const docPathPreview = mustQuery<HTMLElement>(dialog.element, "[data-qa='doc-path-preview']");
+    const addTagsInput = mustQuery<HTMLInputElement>(dialog.element, "[data-qa='add-tags']");
     const tagsInput = mustQuery<HTMLInputElement>(dialog.element, "[data-qa='tags']");
     const cancelButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='cancel']");
     const createButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='create']");
 
     cancelButton.addEventListener("click", () => dialog.destroy());
     createButton.addEventListener("click", () => {
-      this.createDocFromDialog(dialog, notebookSelect, pathTemplateSelect, titleInput, tagsInput, createButton);
+      this.createDocFromDialog(dialog, notebookSelect, pathTemplateSelect, titleInput, addTagsInput, tagsInput, createButton);
     });
     const updateDocPathPreview = () => this.updateDocPathPreview(pathTemplateSelect, titleInput, docPathPreview);
+    const updateTagsState = () => {
+      tagsInput.disabled = !addTagsInput.checked;
+    };
 
     pathTemplateSelect.addEventListener("change", () => {
       this.updatePathTemplatePreview(pathTemplateSelect, pathTemplatePreview);
@@ -140,12 +148,15 @@ export default class SiyuanQuickAdd extends Plugin {
         updateDocPathPreview();
       });
     });
+    addTagsInput.addEventListener("change", updateTagsState);
     dialog.bindInput(titleInput, () => createButton.click());
     dialog.bindInput(tagsInput, () => createButton.click());
 
     this.populatePathTemplateSelect(pathTemplateSelect);
     this.updatePathTemplatePreview(pathTemplateSelect, pathTemplatePreview);
+    addTagsInput.checked = false;
     tagsInput.value = this.config.lastTags;
+    updateTagsState();
     updateDocPathPreview();
     titleInput.focus();
     this.populateNotebooks(notebookSelect);
@@ -184,6 +195,7 @@ export default class SiyuanQuickAdd extends Plugin {
     notebookSelect: HTMLSelectElement,
     pathTemplateSelect: HTMLSelectElement,
     titleInput: HTMLInputElement,
+    addTagsInput: HTMLInputElement,
     tagsInput: HTMLInputElement,
     createButton: HTMLButtonElement,
   ) {
@@ -191,11 +203,18 @@ export default class SiyuanQuickAdd extends Plugin {
     const pathTemplateId = pathTemplateSelect.value;
     const pathTemplate = this.getPathTemplateById(pathTemplateId)?.pattern || "";
     const title = titleInput.value.trim();
-    const tags = parseTags(tagsInput.value);
+    const addTags = addTagsInput.checked;
+    const tags = addTags ? parseTags(tagsInput.value) : [];
 
     if (!notebookId) {
       showMessage(this.t("selectNotebook"), 4000, "error");
       notebookSelect.focus();
+      return;
+    }
+
+    if (addTags && tags.length === 0) {
+      showMessage(this.t("tagsRequired"), 4000, "error");
+      tagsInput.focus();
       return;
     }
 
@@ -223,7 +242,7 @@ export default class SiyuanQuickAdd extends Plugin {
         ...this.config,
         lastNotebookId: notebookId,
         lastPathTemplateId: pathTemplateId,
-        lastTags: formatTagsInput(tags),
+        lastTags: addTags ? formatTagsInput(tags) : this.config.lastTags,
       });
       showMessage(this.t("created", { path: docPath }));
       dialog.destroy();

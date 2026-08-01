@@ -23,6 +23,14 @@
   font-size: 13px;
 }
 
+.siyuan-quickadd-checkbox {
+  align-items: center;
+  color: var(--b3-theme-on-surface);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 8px;
+}
+
 .siyuan-quickadd-actions {
   display: flex;
   gap: 8px;
