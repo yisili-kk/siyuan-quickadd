@@ -1,0 +1,76 @@
+.siyuan-quickadd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 24px 20px;
+}
+
+.siyuan-quickadd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.siyuan-quickadd-inline {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.siyuan-quickadd-label {
+  color: var(--b3-theme-on-surface);
+  font-size: 13px;
+}
+
+.siyuan-quickadd-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.siyuan-quickadd-hint {
+  color: var(--b3-theme-on-surface-light);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.siyuan-quickadd-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.siyuan-quickadd-template-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(120px, 0.8fr) minmax(220px, 1.4fr) auto;
+}
+
+.siyuan-quickadd-default {
+  align-items: center;
+  color: var(--b3-theme-on-surface);
+  display: inline-flex;
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.siyuan-quickadd-add {
+  justify-content: center;
+}
+
+@media (max-width: 540px) {
+  .siyuan-quickadd-form {
+    padding: 14px 16px 18px;
+  }
+
+  .siyuan-quickadd-inline,
+  .siyuan-quickadd-template-row {
+    grid-template-columns: 1fr;
+  }
+}

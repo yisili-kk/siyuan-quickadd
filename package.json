@@ -1,6 +1,6 @@
 {
   "name": "siyuan-quickadd",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Create SiYuan documents quickly from path templates.",
   "main": "index.js",
   "scripts": {

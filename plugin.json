@@ -1,8 +1,8 @@
 {
   "name": "siyuan-quickadd",
   "author": "onebean",
-  "url": "https://github.com/onebean/siyuan-quickadd",
-  "version": "0.1.0",
+  "url": "https://github.com/yisili-kk/siyuan-quickadd",
+  "version": "0.1.1",
   "minAppVersion": "3.6.5",
   "backends": [
     "all"

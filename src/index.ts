@@ -26,12 +26,14 @@ interface PathTemplatePreset {
 interface PluginConfig {
   lastNotebookId: string;
   lastPathTemplateId: string;
+  lastTags: string;
   pathTemplates: PathTemplatePreset[];
 }
 
 const DEFAULT_CONFIG: PluginConfig = {
   lastNotebookId: "",
   lastPathTemplateId: "monthly",
+  lastTags: "",
   pathTemplates: [],
 };
 
@@ -97,6 +99,11 @@ export default class SiyuanQuickAdd extends Plugin {
             <input class="b3-text-field fn__block" data-qa="title" />
             <span class="siyuan-quickadd-hint" data-qa="doc-path-preview"></span>
           </label>
+          <label class="siyuan-quickadd-field">
+            <span class="siyuan-quickadd-label">${this.t("tags")}</span>
+            <input class="b3-text-field fn__block" data-qa="tags" placeholder="${this.t("tagsPlaceholder")}" />
+            <span class="siyuan-quickadd-hint">${this.t("tagsHint")}</span>
+          </label>
           <div class="siyuan-quickadd-actions">
             <button class="b3-button b3-button--cancel" data-qa="cancel">${this.t("cancel")}</button>
             <button class="b3-button b3-button--text" data-qa="create">${this.t("create")}</button>
@@ -111,12 +118,13 @@ export default class SiyuanQuickAdd extends Plugin {
     const managePathTemplatesButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='manage-path-templates']");
     const titleInput = mustQuery<HTMLInputElement>(dialog.element, "[data-qa='title']");
     const docPathPreview = mustQuery<HTMLElement>(dialog.element, "[data-qa='doc-path-preview']");
+    const tagsInput = mustQuery<HTMLInputElement>(dialog.element, "[data-qa='tags']");
     const cancelButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='cancel']");
     const createButton = mustQuery<HTMLButtonElement>(dialog.element, "[data-qa='create']");
 
     cancelButton.addEventListener("click", () => dialog.destroy());
     createButton.addEventListener("click", () => {
-      this.createDocFromDialog(dialog, notebookSelect, pathTemplateSelect, titleInput, createButton);
+      this.createDocFromDialog(dialog, notebookSelect, pathTemplateSelect, titleInput, tagsInput, createButton);
     });
     const updateDocPathPreview = () => this.updateDocPathPreview(pathTemplateSelect, titleInput, docPathPreview);
 
@@ -133,9 +141,11 @@ export default class SiyuanQuickAdd extends Plugin {
       });
     });
     dialog.bindInput(titleInput, () => createButton.click());
+    dialog.bindInput(tagsInput, () => createButton.click());
 
     this.populatePathTemplateSelect(pathTemplateSelect);
     this.updatePathTemplatePreview(pathTemplateSelect, pathTemplatePreview);
+    tagsInput.value = this.config.lastTags;
     updateDocPathPreview();
     titleInput.focus();
     this.populateNotebooks(notebookSelect);
@@ -174,12 +184,14 @@ export default class SiyuanQuickAdd extends Plugin {
     notebookSelect: HTMLSelectElement,
     pathTemplateSelect: HTMLSelectElement,
     titleInput: HTMLInputElement,
+    tagsInput: HTMLInputElement,
     createButton: HTMLButtonElement,
   ) {
     const notebookId = notebookSelect.value;
     const pathTemplateId = pathTemplateSelect.value;
     const pathTemplate = this.getPathTemplateById(pathTemplateId)?.pattern || "";
     const title = titleInput.value.trim();
+    const tags = parseTags(tagsInput.value);
 
     if (!notebookId) {
       showMessage(this.t("selectNotebook"), 4000, "error");
@@ -205,11 +217,13 @@ export default class SiyuanQuickAdd extends Plugin {
     try {
       await this.ensureParentDocs(notebookId, docPath);
       const docId = await this.createDocWithMarkdown(notebookId, docPath);
+      await this.trySetDocTags(docId, tags);
 
       await this.saveConfig({
         ...this.config,
         lastNotebookId: notebookId,
         lastPathTemplateId: pathTemplateId,
+        lastTags: formatTagsInput(tags),
       });
       showMessage(this.t("created", { path: docPath }));
       dialog.destroy();
@@ -226,6 +240,31 @@ export default class SiyuanQuickAdd extends Plugin {
       showMessage(this.t("createFailed", { message: getErrorMessage(error) }), 6000, "error");
     } finally {
       createButton.disabled = false;
+    }
+  }
+
+  private async trySetDocTags(docId: string, tags: string[]) {
+    if (!docId || tags.length === 0) {
+      return;
+    }
+
+    try {
+      await this.setDocTags(docId, tags);
+    } catch (error) {
+      showMessage(this.t("setTagsFailed", { message: getErrorMessage(error) }), 6000, "error");
+    }
+  }
+
+  private async setDocTags(docId: string, tags: string[]) {
+    const response = await fetchSyncPost("/api/attr/setBlockAttrs", {
+      id: docId,
+      attrs: {
+        tags: tags.join(","),
+      },
+    }) as ApiResponse<unknown>;
+
+    if (response.code !== 0) {
+      throw new Error(response.msg || "unknown error");
     }
   }
 
@@ -253,11 +292,11 @@ export default class SiyuanQuickAdd extends Plugin {
     return Array.isArray(response.data) ? response.data : [];
   }
 
-  private async createDocWithMarkdown(notebookId: string, path: string): Promise<string> {
+  private async createDocWithMarkdown(notebookId: string, path: string, markdown = ""): Promise<string> {
     const response = await fetchSyncPost("/api/filetree/createDocWithMd", {
       notebook: notebookId,
       path,
-      markdown: "",
+      markdown,
     }) as ApiResponse<string>;
 
     if (response.code !== 0) {
@@ -482,6 +521,7 @@ export default class SiyuanQuickAdd extends Plugin {
     return {
       lastNotebookId,
       lastPathTemplateId,
+      lastTags: typeof record.lastTags === "string" ? record.lastTags : "",
       pathTemplates,
     };
   }
@@ -565,6 +605,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function splitDocPath(path: string) {
   return path.split("/").filter(Boolean);
+}
+
+function parseTags(value: string) {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  const addTag = (rawTag: string) => {
+    const tag = normalizeTag(rawTag);
+    if (tag && !seen.has(tag)) {
+      seen.add(tag);
+      tags.push(tag);
+    }
+  };
+
+  let rest = value;
+  for (const match of value.matchAll(/#([^#]+)#/g)) {
+    addTag(match[1]);
+    rest = rest.replace(match[0], ",");
+  }
+
+  for (const rawTag of rest.split(/[,，]/)) {
+    addTag(rawTag);
+  }
+
+  return tags;
+}
+
+function normalizeTag(value: string) {
+  return value
+    .trim()
+    .replace(/#/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatTagsInput(tags: string[]) {
+  return tags.join(", ");
 }
 
 function formatDocPathPreview(path: string) {
